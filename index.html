@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RNN vs LSTM · Sentiment Analysis</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;color:#f1f4ff;min-height:100vh;
+ background:radial-gradient(900px 600px at 15% 10%,rgba(47,85,255,.35),transparent 60%),
+ radial-gradient(900px 700px at 90% 90%,rgba(120,60,200,.30),transparent 60%),#070b16;background-attachment:fixed}
+.wrap{max-width:1180px;margin:1.4rem auto 2rem;padding:1.6rem 2.2rem 2rem;
+ background:linear-gradient(180deg,rgba(40,48,68,.62),rgba(30,36,54,.58));
+ border:1px solid rgba(255,255,255,.14);border-radius:40px;backdrop-filter:blur(40px) saturate(150%);
+ box-shadow:0 40px 100px rgba(0,0,0,.55)}
+.hero{background:linear-gradient(135deg,rgba(47,85,255,.38),rgba(109,139,255,.10));
+ border:1px solid rgba(140,165,255,.35);border-radius:28px;padding:2rem 2.2rem;margin-bottom:1.4rem}
+.hero h1{font-size:2.6rem;font-weight:800;margin:.4rem 0 .2rem}
+.hero h2{font-size:1.3rem;font-weight:600;color:#6d8bff;margin-bottom:.6rem}
+.hero p{color:rgba(241,244,255,.75);max-width:760px;line-height:1.6}
+.pill{font-size:.72rem;letter-spacing:.14em;font-weight:700;padding:.35rem .8rem;border-radius:999px;
+ background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
+.chips{margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap}
+.chip{font-size:.82rem;font-weight:600;padding:.4rem .9rem;border-radius:999px;
+ background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18)}
+.tabs{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.4rem}
+.tab{background:rgba(255,255,255,.08);color:#f1f4ff;border:1px solid rgba(255,255,255,.2);
+ border-radius:999px;padding:.55rem 1.2rem;font-weight:600;cursor:pointer;font-family:inherit;font-size:.95rem}
+.tab.active{background:linear-gradient(90deg,#2f55ff,#6d8bff);border:none}
+.sec-label{font-size:.76rem;letter-spacing:.13em;text-transform:uppercase;color:#6d8bff;font-weight:700}
+.page-h{font-size:1.9rem;font-weight:800;margin:.2rem 0 1rem}
+.examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.6rem;margin-bottom:.8rem}
+button.ex{background:rgba(255,255,255,.08);color:#f1f4ff;border:1px solid rgba(255,255,255,.2);
+ border-radius:14px;padding:.65rem;font-weight:600;cursor:pointer;font-family:inherit}
+button.ex:hover{background:rgba(255,255,255,.16);border-color:#6d8bff}
+textarea{width:100%;height:130px;background:rgba(8,12,24,.55);color:#f1f4ff;border:1px solid rgba(255,255,255,.2);
+ border-radius:16px;padding:1rem;font-family:inherit;font-size:1rem;resize:vertical}
+.analyze{width:100%;margin-top:.8rem;background:linear-gradient(90deg,#2f55ff,#6d8bff);color:#fff;border:none;
+ border-radius:14px;padding:.85rem;font-weight:700;font-size:1rem;cursor:pointer;font-family:inherit}
+.analyze:disabled{opacity:.55;cursor:wait}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;margin-top:1.2rem}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}.wrap{padding:1.2rem;border-radius:26px}.hero h1{font-size:2rem}}
+.card{background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+ border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:1.3rem 1.4rem}
+.card .lbl{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:rgba(241,244,255,.62);font-weight:700}
+.card .val{font-size:2.2rem;font-weight:800;margin:.3rem 0}
+.card p{line-height:1.65;color:rgba(241,244,255,.8);margin-top:.5rem}
+.bar{height:14px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden;margin:.6rem 0}
+.bar>div{height:100%;border-radius:99px;transition:width .5s ease}
+.pos{color:#4ade80}.neg{color:#f87171}
+.scale{display:flex;justify-content:space-between;font-size:.8rem;color:rgba(241,244,255,.55)}
+.alert{border-radius:18px;padding:.8rem 1.1rem;margin-top:1rem;background:rgba(74,222,128,.12);
+ border:1px solid rgba(74,222,128,.35)}
+.alert.warn{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.4)}
+table{width:100%;border-collapse:collapse;margin:.6rem 0 1rem}
+th,td{padding:.65rem .9rem;text-align:left;border-bottom:1px solid rgba(255,255,255,.1)}
+th{color:rgba(241,244,255,.65);font-size:.85rem;text-transform:uppercase;letter-spacing:.06em}
+.foot{text-align:center;color:rgba(241,244,255,.5);font-size:.85rem;margin-top:2rem}
+.hidden{display:none}
+.legend{display:flex;gap:1.2rem;font-size:.88rem;margin:.4rem 0}
+.legend span::before{content:"";display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:.4rem;vertical-align:middle}
+.lg-rnn::before{background:#fbbf24}.lg-lstm::before{background:#6d8bff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <span class="pill">DEEP LEARNING PROJECT</span>
+    <h1>RNN vs LSTM</h1>
+    <h2>Sentiment Analysis on IMDB Movie Reviews</h2>
+    <p>Two recurrent networks, one fair fight: identical data, vocabulary, embedding and training
+    settings — only the recurrent layer differs. The LSTM reached <b>86.5%</b> test accuracy
+    against the SimpleRNN's <b>81.9%</b>. Both models run live in your browser.</p>
+    <div class="chips"><span class="chip">SimpleRNN</span><span class="chip">LSTM</span>
+    <span class="chip">IMDB Dataset</span><span class="chip">Binary Classification</span>
+    <span class="chip">TensorFlow / Keras</span></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-page="compare">Compare Models</button>
+    <button class="tab" data-page="results">Training Results</button>
+    <button class="tab" data-page="about">About the Project</button>
+  </div>
+
+  <section id="page-compare">
+    <div class="sec-label">Live Comparison</div>
+    <div class="page-h">Try Both Models</div>
+    <div class="examples">
+      <button class="ex" data-text="This movie was absolutely wonderful, the acting was brilliant and I loved every minute of it.">😍 Glowing review</button>
+      <button class="ex" data-text="Terrible film. Boring plot, awful acting, a complete waste of two hours.">😖 Terrible review</button>
+      <button class="ex" data-text="The visuals were stunning and the soundtrack beautiful, but the story dragged and the ending disappointed me.">🤔 Mixed review</button>
+      <button class="ex" data-text="I wanted to like it, but the script was weak and the characters felt flat and unconvincing.">😐 Lukewarm review</button>
+    </div>
+    <textarea id="review" placeholder="Type or paste a movie review here…"></textarea>
+    <button class="analyze" id="analyze" disabled>Loading models…</button>
+    <div id="output"></div>
+  </section>
+
+  <section id="page-results" class="hidden">
+    <div class="sec-label">Experiment Outcome</div>
+    <div class="page-h">Training Results</div>
+    <table>
+      <tr><th>Metric</th><th>SimpleRNN</th><th>LSTM</th></tr>
+      <tr><td>Test accuracy</td><td>81.91%</td><td><b>86.48%</b></td></tr>
+      <tr><td>F1 score</td><td>0.810</td><td><b>0.862</b></td></tr>
+      <tr><td>Precision</td><td>0.852</td><td><b>0.882</b></td></tr>
+      <tr><td>Recall</td><td>0.772</td><td><b>0.843</b></td></tr>
+      <tr><td>Test loss</td><td>0.4221</td><td><b>0.3355</b></td></tr>
+      <tr><td>Parameters</td><td>1,313,025</td><td>1,411,713</td></tr>
+      <tr><td>Epochs (early stopping)</td><td>4</td><td>4</td></tr>
+      <tr><td>Training time (CPU)</td><td>73s</td><td>217s</td></tr>
+    </table>
+    <div class="alert">🏆 <b>LSTM wins</b> by 4.57 accuracy points, at about 3.0× the training time.</div>
+    <div class="grid2">
+      <div class="card"><div class="lbl">Validation accuracy per epoch</div>
+        <div class="legend"><span class="lg-rnn">SimpleRNN</span><span class="lg-lstm">LSTM</span></div>
+        <svg id="chart-acc" viewBox="0 0 400 220" width="100%"></svg></div>
+      <div class="card"><div class="lbl">Validation loss per epoch</div>
+        <div class="legend"><span class="lg-rnn">SimpleRNN</span><span class="lg-lstm">LSTM</span></div>
+        <svg id="chart-loss" viewBox="0 0 400 220" width="100%"></svg></div>
+    </div>
+    <div class="page-h" style="font-size:1.3rem;margin-top:1.6rem">Confusion counts (25,000 test reviews)</div>
+    <table>
+      <tr><th></th><th>SimpleRNN</th><th>LSTM</th></tr>
+      <tr><td>True positives</td><td>9,649</td><td>10,532</td></tr>
+      <tr><td>False positives</td><td>1,671</td><td>1,411</td></tr>
+      <tr><td>False negatives (missed positives)</td><td>2,851</td><td>1,968</td></tr>
+      <tr><td>True negatives</td><td>10,829</td><td>11,089</td></tr>
+    </table>
+    <div class="card"><div class="lbl">Reading the result</div>
+      <p>Both models overfit after epoch 2, so early stopping restored the best weights for each.
+      The SimpleRNN's weakness is recall — it misses far more positive reviews — because gradients
+      vanish over a 200-token sequence and early sentiment words are forgotten. The LSTM's cell
+      state and gates preserve that context, which is exactly the advantage it was designed for.</p></div>
+  </section>
+
+  <section id="page-about" class="hidden">
+    <div class="sec-label">Project Overview</div>
+    <div class="page-h">About the Project</div>
+    <div class="card" style="margin-bottom:1rem"><div class="lbl">🔁 SimpleRNN</div>
+      <p>A vanilla recurrent network keeps a single hidden state that is overwritten at every word.
+      Over long reviews the gradient vanishes during training, so the model effectively forgets the
+      beginning of the review — fine for short text, weak for 200-token movie reviews.</p></div>
+    <div class="card" style="margin-bottom:1rem"><div class="lbl">🧠 LSTM</div>
+      <p>A Long Short-Term Memory network adds a cell state with forget, input and output gates.
+      The gates learn what to keep, what to add and what to reveal, so sentiment cues from early in
+      the review survive to the final prediction.</p></div>
+    <div class="card"><div class="lbl">🧪 Fair comparison</div>
+      <p>Both models share the IMDB dataset (25,000 train / 25,000 test), a 10,000-word vocabulary,
+      200-token reviews, a 128-dimensional embedding, 128 hidden units, dropout 0.5, Adam optimizer
+      and early stopping. The recurrent layer is the only difference, so the accuracy gap is
+      attributable to the architecture.</p></div>
+  </section>
+
+  <div class="foot">Deep Learning subject project — RNN vs LSTM sentiment analysis. Educational use only.</div>
+</div>
+
+<script>
+const MAXLEN = 200, VOCAB = 10000, H = 128;
+let WORD_INDEX = null;
+const models = {};
+
+async function loadModel(name, recurrentCols) {
+  const [embBuf, scaleBuf, wBuf] = await Promise.all([
+    fetch(name + '_emb.bin').then(r => r.arrayBuffer()),
+    fetch(name + '_emb_scale.bin').then(r => r.arrayBuffer()),
+    fetch(name + '_weights.bin').then(r => r.arrayBuffer()),
+  ]);
+  const embQ = new Int8Array(embBuf);
+  const scale = new Float32Array(scaleBuf);
+  const w = new Float32Array(wBuf);
+  const kSize = H * recurrentCols, uSize = H * recurrentCols;
+  return {
+    embQ, scale, cols: recurrentCols,
+    W: w.subarray(0, kSize),
+    U: w.subarray(kSize, kSize + uSize),
+    b: w.subarray(kSize + uSize, kSize + uSize + recurrentCols),
+    dw: w.subarray(kSize + uSize + recurrentCols, kSize + uSize + recurrentCols + H),
+    db: w[kSize + uSize + recurrentCols + H],
+  };
+}
+
+function encode(text) {
+  const words = text.toLowerCase().match(/[a-z0-9']+/g) || [];
+  let seq = [1].concat(words.map(w => Math.min(WORD_INDEX[w] ?? 2, VOCAB - 1)));
+  seq = seq.slice(-MAXLEN);
+  return new Array(MAXLEN - seq.length).fill(0).concat(seq);
+}
+
+const sigmoid = z => 1 / (1 + Math.exp(-z));
+
+function embed(model, token, out) {
+  const base = token * H, s = model.scale[token];
+  for (let j = 0; j < H; j++) out[j] = model.embQ[base + j] * s;
+}
+
+function predictRNN(model, seq) {
+  const h = new Float64Array(H), x = new Float64Array(H), z = new Float64Array(H);
+  for (const token of seq) {
+    embed(model, token, x);
+    for (let j = 0; j < H; j++) {
+      let sum = model.b[j];
+      for (let i = 0; i < H; i++) sum += x[i] * model.W[i * H + j] + h[i] * model.U[i * H + j];
+      z[j] = Math.tanh(sum);
+    }
+    h.set(z);
+  }
+  let out = model.db;
+  for (let i = 0; i < H; i++) out += h[i] * model.dw[i];
+  return sigmoid(out);
+}
+
+function predictLSTM(model, seq) {
+  const C = 4 * H;
+  const h = new Float64Array(H), c = new Float64Array(H),
+        x = new Float64Array(H), z = new Float64Array(C);
+  for (const token of seq) {
+    embed(model, token, x);
+    for (let j = 0; j < C; j++) {
+      let sum = model.b[j];
+      for (let i = 0; i < H; i++) sum += x[i] * model.W[i * C + j] + h[i] * model.U[i * C + j];
+      z[j] = sum;
+    }
+    for (let j = 0; j < H; j++) {
+      const i = sigmoid(z[j]), f = sigmoid(z[H + j]),
+            g = Math.tanh(z[2 * H + j]), o = sigmoid(z[3 * H + j]);
+      c[j] = f * c[j] + i * g;
+      h[j] = o * Math.tanh(c[j]);
+    }
+  }
+  let out = model.db;
+  for (let i = 0; i < H; i++) out += h[i] * model.dw[i];
+  return sigmoid(out);
+}
+
+function card(title, icon, prob, gradient) {
+  const positive = prob >= 0.5;
+  const conf = (positive ? prob : 1 - prob) * 100;
+  return `<div class="card"><div class="lbl">${icon} ${title}</div>
+    <div class="val ${positive ? 'pos' : 'neg'}">${positive ? 'Positive 😊' : 'Negative 😞'}</div>
+    <div>Confidence: <b>${conf.toFixed(1)}%</b> &nbsp;·&nbsp; P(positive) = ${prob.toFixed(3)}</div>
+    <div class="bar"><div style="width:${(prob * 100).toFixed(1)}%;background:${gradient}"></div></div>
+    <div class="scale"><span>0 · Negative</span><span>0.5</span><span>1 · Positive</span></div></div>`;
+}
+
+const btn = document.getElementById('analyze');
+Promise.all([
+  fetch('word_index.json').then(r => r.json()),
+  loadModel('rnn', H), loadModel('lstm', 4 * H),
+]).then(([wi, rnn, lstm]) => {
+  WORD_INDEX = wi; models.rnn = rnn; models.lstm = lstm;
+  btn.disabled = false; btn.textContent = '🔍 Analyze with both models';
+}).catch(() => { btn.textContent = 'Failed to load models — check connection and refresh'; });
+
+document.querySelectorAll('button.ex').forEach(b =>
+  b.addEventListener('click', () => document.getElementById('review').value = b.dataset.text));
+
+btn.addEventListener('click', () => {
+  const text = document.getElementById('review').value.trim();
+  const out = document.getElementById('output');
+  if (!text) { out.innerHTML = '<div class="alert warn">Please enter a review first.</div>'; return; }
+  const seq = encode(text);
+  const pR = predictRNN(models.rnn, seq);
+  const pL = predictLSTM(models.lstm, seq);
+  const agree = (pR >= 0.5) === (pL >= 0.5);
+  out.innerHTML = `<div class="grid2">
+      ${card('SimpleRNN', '🔁', pR, 'linear-gradient(90deg,#f59e0b,#fbbf24)')}
+      ${card('LSTM', '🧠', pL, 'linear-gradient(90deg,#2f55ff,#6d8bff)')}
+    </div>` + (agree
+      ? `<div class="alert">✅ Both models agree: <b>${pR >= 0.5 ? 'Positive 😊' : 'Negative 😞'}</b>.
+         Confidence gap: ${(Math.abs(pR - pL) * 100).toFixed(1)} points.</div>`
+      : `<div class="alert warn">⚠️ The models <b>disagree</b> on this review — exactly the kind of
+         case where the LSTM's long-term memory usually wins.</div>`);
+});
+
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  ['compare', 'results', 'about'].forEach(p =>
+    document.getElementById('page-' + p).classList.toggle('hidden', p !== t.dataset.page));
+}));
+
+function drawChart(id, seriesA, seriesB) {
+  const svg = document.getElementById(id);
+  const all = seriesA.concat(seriesB);
+  let min = Math.min(...all), max = Math.max(...all);
+  const pad = (max - min) * 0.15 || 0.1; min -= pad; max += pad;
+  const X = i => 45 + i * (400 - 65) / (seriesA.length - 1);
+  const Y = v => 195 - (v - min) / (max - min) * 175;
+  const line = (s, color) =>
+    `<polyline fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"
+       points="${s.map((v, i) => X(i) + ',' + Y(v)).join(' ')}"/>` +
+    s.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="${color}"/>`).join('');
+  svg.innerHTML =
+    [0, 0.25, 0.5, 0.75, 1].map(f => {
+      const v = min + f * (max - min), y = Y(v);
+      return `<line x1="45" y1="${y}" x2="390" y2="${y}" stroke="rgba(255,255,255,.12)"/>
+              <text x="40" y="${y + 4}" fill="rgba(241,244,255,.55)" font-size="11" text-anchor="end">${v.toFixed(2)}</text>`;
+    }).join('') +
+    seriesA.map((_, i) => `<text x="${X(i)}" y="214" fill="rgba(241,244,255,.55)" font-size="11" text-anchor="middle">${i + 1}</text>`).join('') +
+    line(seriesA, '#fbbf24') + line(seriesB, '#6d8bff');
+}
+drawChart('chart-acc', [0.7968, 0.8208, 0.8100, 0.8216], [0.8604, 0.8736, 0.8564, 0.8468]);
+drawChart('chart-loss', [0.4466, 0.4070, 0.4398, 0.4635], [0.3315, 0.3223, 0.3492, 0.3737]);
+</script>
+</body>
+</html>
