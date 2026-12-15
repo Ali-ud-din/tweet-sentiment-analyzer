@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RNN vs LSTM · Malicious URL Detection</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',sans-serif;color:#f2fff5;min-height:100vh;
+ background:radial-gradient(900px 600px at 15% 10%,rgba(53,224,101,.22),transparent 60%),
+ radial-gradient(900px 700px at 90% 90%,rgba(53,224,101,.14),transparent 60%),
+ linear-gradient(145deg,#050607 0%,#101216 38%,#1a1d22 52%,#0a0b0d 100%);background-attachment:fixed}
+.layout{display:flex;gap:1.4rem;max-width:1400px;margin:0 auto;padding:1.4rem;align-items:flex-start}
+.sidebar{flex:0 0 270px;position:sticky;top:1.4rem;padding:1.6rem 1.4rem;border-radius:28px;
+ background:linear-gradient(180deg,rgba(22,25,30,.92),rgba(6,7,8,.94));
+ border:1px solid rgba(53,224,101,.35);backdrop-filter:blur(24px);
+ box-shadow:0 30px 80px rgba(0,0,0,.55);overflow-x:hidden;overflow-y:auto;
+ max-height:calc(100vh - 2.8rem);scrollbar-width:thin;scrollbar-color:#35e065 transparent;
+ transition:flex-basis .45s ease,width .45s ease,padding .45s ease,margin .45s ease,
+ opacity .35s ease,transform .45s ease,max-height .45s ease}
+.sidebar>*{min-width:218px}
+body.sb-hidden .sidebar{flex-basis:0;width:0;padding-left:0;padding-right:0;margin-right:-1.4rem;
+ opacity:0;transform:translateX(-36px);border-color:transparent;pointer-events:none}
+#sb-toggle{position:fixed;left:1rem;bottom:1rem;z-index:60;border:none;cursor:pointer;
+ font-family:inherit;font-weight:800;font-size:.9rem;color:#04140a;border-radius:999px;
+ padding:.7rem 1.15rem;background:linear-gradient(90deg,#1faa4d,#35e065,#5cff8a);
+ box-shadow:0 12px 32px rgba(0,0,0,.55),0 0 0 1px rgba(53,224,101,.5)}
+#sb-toggle:hover{filter:brightness(1.08)}
+.qa{display:flex;flex-direction:column;gap:.55rem}
+.qa a{display:block;text-align:center;text-decoration:none;color:#f2fff5;font-weight:600;
+ font-size:.95rem;padding:.78rem 1rem;border-radius:999px;
+ background:linear-gradient(180deg,rgba(64,72,82,.85),rgba(24,28,34,.92) 55%,rgba(10,12,14,.95));
+ border:1px solid rgba(53,224,101,.45);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 20px rgba(0,0,0,.4);
+ transition:background .25s ease,border-color .25s ease,transform .25s ease}
+.qa a:hover{background:linear-gradient(180deg,rgba(53,224,101,.45),rgba(20,60,34,.92) 60%,rgba(8,26,14,.95));
+ border-color:#35e065;transform:translateY(-1px)}
+.qa a[data-link="pending"]{opacity:.62;border-style:dashed}
+.sb-brand{font-weight:800;font-size:1.25rem}
+.sb-brand span{color:#35e065}
+.sb-sub{color:rgba(242,255,245,.62);font-size:.78rem;letter-spacing:.14em;margin-top:.15rem}
+.sb-sec{font-size:.76rem;letter-spacing:.13em;text-transform:uppercase;color:rgba(242,255,245,.62);
+ margin:1.15rem 0 .45rem;font-weight:700}
+.sb-cfg{font-size:.87rem;line-height:1.55;color:rgba(242,255,245,.62)}
+.sb-cfg b{color:#f2fff5}
+.sb-nav{display:flex;flex-direction:column;gap:.5rem}
+.sb-nav .tab{text-align:left;border-radius:14px}
+.sb-foot{color:rgba(242,255,245,.5);font-size:.82rem;line-height:1.5;margin-top:1.2rem;
+ border-top:1px solid rgba(255,255,255,.12);padding-top:1rem}
+@media(max-width:900px){.layout{flex-direction:column;padding:.8rem}
+ .sidebar{flex:none;width:100%;position:static;max-height:2800px}
+ body.sb-hidden .sidebar{width:100%;max-height:0;padding-top:0;padding-bottom:0;
+  margin-right:0;margin-bottom:-.8rem;transform:translateY(-24px)}}
+.wrap{flex:1;min-width:0;margin:0;padding:1.6rem 2.2rem 2rem;
+ background:linear-gradient(160deg,rgba(38,42,48,.78),rgba(14,16,19,.82) 55%,rgba(28,32,37,.78));
+ border:1px solid rgba(53,224,101,.28);border-radius:40px;backdrop-filter:blur(40px) saturate(150%);
+ box-shadow:0 40px 100px rgba(0,0,0,.55)}
+.hero{background:linear-gradient(135deg,rgba(53,224,101,.30),rgba(20,24,28,.55) 60%,rgba(53,224,101,.10));
+ border:1px solid rgba(53,224,101,.45);border-radius:28px;padding:2rem 2.2rem;margin-bottom:1.4rem}
+.hero h1{font-size:2.6rem;font-weight:800;margin:.4rem 0 .2rem}
+.hero h2{font-size:1.3rem;font-weight:600;color:#35e065;margin-bottom:.6rem}
+.hero p{color:rgba(241,244,255,.75);max-width:760px;line-height:1.6}
+.pill{font-size:.72rem;letter-spacing:.14em;font-weight:700;padding:.35rem .8rem;border-radius:999px;
+ background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
+.chips{margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap}
+.chip{font-size:.82rem;font-weight:600;padding:.4rem .9rem;border-radius:999px;
+ background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18)}
+.tabs{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.4rem}
+.tab{background:rgba(255,255,255,.08);color:#f1f4ff;border:1px solid rgba(255,255,255,.2);
+ border-radius:999px;padding:.55rem 1.2rem;font-weight:600;cursor:pointer;font-family:inherit;font-size:.95rem}
+.tab.active{background:linear-gradient(90deg,#1faa4d,#35e065,#5cff8a);color:#04140a;font-weight:800;border:none}
+.sec-label{font-size:.76rem;letter-spacing:.13em;text-transform:uppercase;color:#35e065;font-weight:700}
+.page-h{font-size:1.9rem;font-weight:800;margin:.2rem 0 1rem}
+.examples{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.6rem;margin-bottom:.8rem}
+button.ex{background:rgba(255,255,255,.08);color:#f1f4ff;border:1px solid rgba(255,255,255,.2);
+ border-radius:14px;padding:.65rem;font-weight:600;cursor:pointer;font-family:inherit}
+button.ex:hover{background:rgba(53,224,101,.16);border-color:#35e065}
+input[type=text]{width:100%;background:rgba(8,12,24,.55);color:#f1f4ff;border:1px solid rgba(255,255,255,.2);
+ border-radius:16px;padding:1rem;font-family:inherit;font-size:1rem}
+.analyze{width:100%;margin-top:.8rem;background:linear-gradient(90deg,#1faa4d,#35e065,#5cff8a);color:#04140a;border:none;
+ border-radius:14px;padding:.85rem;font-weight:700;font-size:1rem;cursor:pointer;font-family:inherit}
+.analyze:disabled{opacity:.55;cursor:wait}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;margin-top:1.2rem}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}.wrap{padding:1.2rem;border-radius:26px}.hero h1{font-size:2rem}}
+.card{background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+ border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:1.3rem 1.4rem}
+.card .lbl{font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:rgba(241,244,255,.62);font-weight:700}
+.card .val{font-size:2.2rem;font-weight:800;margin:.3rem 0}
+.card p{line-height:1.65;color:rgba(241,244,255,.8);margin-top:.5rem}
+.bar-row{display:grid;grid-template-columns:120px 1fr 64px;align-items:center;gap:.6rem;margin:.45rem 0}
+.bar-row .name{font-size:.88rem;font-weight:600}
+.bar-row .pct{font-size:.88rem;text-align:right;color:rgba(241,244,255,.8)}
+.bar{height:12px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden}
+.bar>div{height:100%;border-radius:99px;transition:width .5s ease}
+.alert{border-radius:18px;padding:.8rem 1.1rem;margin-top:1rem;background:rgba(74,222,128,.12);
+ border:1px solid rgba(74,222,128,.35)}
+.alert.warn{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.4)}
+table{width:100%;border-collapse:collapse;margin:.6rem 0 1rem}
+th,td{padding:.65rem .9rem;text-align:left;border-bottom:1px solid rgba(255,255,255,.1)}
+th{color:rgba(241,244,255,.65);font-size:.85rem;text-transform:uppercase;letter-spacing:.06em}
+.foot{text-align:center;color:rgba(241,244,255,.5);font-size:.85rem;margin-top:2rem}
+.hidden{display:none}
+.legend{display:flex;gap:1.2rem;font-size:.88rem;margin:.4rem 0}
+.legend span::before{content:"";display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:.4rem;vertical-align:middle}
+.lg-rnn::before{background:#fbbf24}.lg-lstm::before{background:#35e065}
+</style>
+</head>
+<body>
+<button id="sb-toggle" aria-expanded="true" aria-controls="sidebar" title="Slide sidebar in / out">☰ Hide sidebar</button>
+<div class="layout">
+<aside class="sidebar" id="sidebar">
+  <div class="sb-brand">RNN <span>vs</span> LSTM</div>
+  <div class="sb-sub">MALICIOUS URL DETECTION</div>
+  <div class="sb-sec">Dashboard Navigation</div>
+  <nav class="sb-nav">
+    <button class="tab active" data-page="compare">Compare Models</button>
+    <button class="tab" data-page="results">Training Results</button>
+    <button class="tab" data-page="about">About the Project</button>
+  </nav>
+  <div class="sb-sec">Experiment Setup</div>
+  <div class="sb-cfg">
+    • <b>Dataset:</b> Malicious URLs (651,191)<br>
+    • <b>Classes:</b> benign / defacement / malware / phishing<br>
+    • <b>Training URLs used:</b> 200,001<br>
+    • <b>Test URLs:</b> 65,120<br>
+    • <b>Input:</b> character-level, 200 chars<br>
+    • <b>Vocabulary:</b> 97 characters<br>
+    • <b>Embedding:</b> 64 dimensions<br>
+    • <b>Hidden units:</b> 128 (both)<br>
+    • <b>Normalization:</b> scheme + www. stripped<br>
+    • <b>Padding:</b> masked (mask_zero)<br>
+    • <b>Only difference:</b> recurrent layer
+  </div>
+  <div class="sb-sec">Quick Access</div>
+  <nav class="qa">
+    <a href="https://drive.google.com/drive/folders/1rDO7IRoz9JTQi6mBCXglG9pgPJBwXVK0" target="_blank" rel="noopener">Dataset</a>
+    <a href="https://colab.research.google.com/drive/1YYETh5MJjh38G0ZsO7A0Z6TePTMJMV6X" target="_blank" rel="noopener">Google Colab Notebook</a>
+    <a href="#" data-link="pending" title="Link coming soon">GitHub Repository</a>
+    <a href="#" data-link="pending" title="Link coming soon">Live Deployment</a>
+    <a href="#" data-link="pending" title="Link coming soon">Project Report</a>
+    <a href="#" data-link="pending" title="Link coming soon">Project Presentation</a>
+    <a href="#" data-link="pending" title="Link coming soon">LinkedIn Project Post</a>
+    <a href="#" data-link="pending" title="Link coming soon">YouTube Demonstration</a>
+  </nav>
+  <div class="sb-foot">Deep Learning subject project. Educational use only — not a security product.</div>
+</aside>
+<div class="wrap">
+  <div class="hero">
+    <span class="pill">DEEP LEARNING PROJECT</span>
+    <h1>RNN vs LSTM</h1>
+    <h2>Malicious URL Detection</h2>
+    <p>Two recurrent networks read a URL character by character and classify it as benign,
+    defacement, malware or phishing. Identical data and training settings — only the recurrent
+    layer differs. The LSTM reached <b>86.3%</b> test accuracy against the SimpleRNN's
+    <b>76.0%</b>. Both models run live in your browser.</p>
+    <div class="chips"><span class="chip">SimpleRNN</span><span class="chip">LSTM</span>
+    <span class="chip">651,191 URLs</span><span class="chip">4-Class Classification</span>
+    <span class="chip">Cybersecurity</span><span class="chip">TensorFlow / Keras</span></div>
+  </div>
+
+  <section id="page-compare">
+    <div class="sec-label">Live Comparison</div>
+    <div class="page-h">Check a URL</div>
+    <div class="examples">
+      <button class="ex" data-url="https://www.google.com/">✅ Benign example</button>
+      <button class="ex" data-url="http://www.hospitaldesanjose.org.co/index.php?option=com_content&view=article&id=87&Itemid=101">🖌️ Defacement example</button>
+      <button class="ex" data-url="https://mitsui-jyuku.mixh.jp/uploads/647ODNO38B.exe">🦠 Malware example</button>
+      <button class="ex" data-url="http://appleid.apple.co.uk.cgi-bin.webobjects.myappleid.woa.verify5.srv-woa1.co.uk/">🎣 Phishing example</button>
+    </div>
+    <input type="text" id="url" placeholder="Paste a URL here, e.g. http://example.com/login">
+    <button class="analyze" id="analyze" disabled>Loading models…</button>
+    <div id="output"></div>
+  </section>
+
+  <section id="page-results" class="hidden">
+    <div class="sec-label">Experiment Outcome</div>
+    <div class="page-h">Training Results</div>
+    <table>
+      <tr><th>Metric</th><th>SimpleRNN</th><th>LSTM</th></tr>
+      <tr><td>Test accuracy</td><td>76.00%</td><td><b>86.33%</b></td></tr>
+      <tr><td>Macro F1</td><td>0.750</td><td><b>0.860</b></td></tr>
+      <tr><td>Parameters</td><td>31,428</td><td>105,540</td></tr>
+      <tr><td>Epochs (early stopping)</td><td>9</td><td>10</td></tr>
+      <tr><td>Training time (Colab T4)</td><td>182s</td><td>143s</td></tr>
+    </table>
+    <div class="alert">🏆 <b>LSTM wins</b> by 10.34 accuracy points — and in this run it even trained faster (143s vs 182s) despite ~3.4× the parameters.</div>
+    <div class="page-h" style="font-size:1.3rem;margin-top:1.6rem">Per-class F1 (65,120 test URLs)</div>
+    <table>
+      <tr><th>Class</th><th>Test URLs</th><th>SimpleRNN F1</th><th>LSTM F1</th></tr>
+      <tr><td>✅ Benign</td><td>42,951</td><td>0.810</td><td><b>0.896</b></td></tr>
+      <tr><td>🖌️ Defacement</td><td>9,557</td><td>0.822</td><td><b>0.932</b></td></tr>
+      <tr><td>🦠 Malware</td><td>3,253</td><td>0.817</td><td><b>0.937</b></td></tr>
+      <tr><td>🎣 Phishing</td><td>9,359</td><td>0.553</td><td><b>0.673</b></td></tr>
+    </table>
+    <div class="grid2">
+      <div class="card"><div class="lbl">Validation accuracy per epoch</div>
+        <div class="legend"><span class="lg-rnn">SimpleRNN</span><span class="lg-lstm">LSTM</span></div>
+        <svg id="chart-acc" viewBox="0 0 400 220" width="100%"></svg></div>
+      <div class="card"><div class="lbl">Validation loss per epoch</div>
+        <div class="legend"><span class="lg-rnn">SimpleRNN</span><span class="lg-lstm">LSTM</span></div>
+        <svg id="chart-loss" viewBox="0 0 400 220" width="100%"></svg></div>
+    </div>
+    <div class="card" style="margin-top:1.4rem"><div class="lbl">Reading the result</div>
+      <p>With the prefix shortcut removed and padding masked, both models must read the actual
+      domain and path. The LSTM still wins every class; phishing remains hardest for both
+      (F1 0.673 LSTM vs 0.553 SimpleRNN). Honest flag: the SimpleRNN still calls the real
+      jazzcash.com.pk phishing (69.4%), while the LSTM correctly calls it benign (65.3%).
+      Same data, same setup — the architecture is the difference.</p></div>
+  </section>
+
+  <section id="page-about" class="hidden">
+    <div class="sec-label">Project Overview</div>
+    <div class="page-h">About the Project</div>
+    <div class="card" style="margin-bottom:1rem"><div class="lbl">🛡️ Why URLs?</div>
+      <p>Phishing and malware links are how most attacks start. If a model can judge a URL from
+      its characters alone — no need to visit the dangerous page — it can warn the user before
+      the click. That makes this a cybersecurity project, not just a deep learning exercise.</p></div>
+    <div class="card" style="margin-bottom:1rem"><div class="lbl">🔁 SimpleRNN</div>
+      <p>A vanilla recurrent network keeps a single hidden state overwritten at every character.
+      Over a 200-character URL the gradient vanishes during training, so the beginning of the
+      address — often where the fake brand name hides — is forgotten.</p></div>
+    <div class="card" style="margin-bottom:1rem"><div class="lbl">🧠 LSTM</div>
+      <p>A Long Short-Term Memory network adds a cell state with forget, input and output gates.
+      The gates learn what to keep, so suspicious patterns anywhere in the URL survive to the
+      final classification.</p></div>
+    <div class="card" style="margin-bottom:1rem"><div class="lbl">🧹 The shortcut trap — and the fix (v3)</div>
+      <p>The first version scored 94.35% — but it had learned a shortcut: benign training URLs
+      rarely started with <b>https://www.</b>, so the model called <b>https://www.google.com/</b>
+      96.4% phishing. High accuracy, wrong reason. The fix: <b>normalize</b> every URL by
+      stripping the scheme and leading www. (in training and here in the browser), and
+      <b>mask the padding</b> (mask_zero=True) so pad tokens are never read as content.
+      Accuracy dropped to an honest 86.33% — lower, but now earned by reading the domain:
+      google.com is benign 94.2%, and fake lookalikes like jazzcash.com.pk.secure-login.xyz
+      are phishing 95.3%.</p></div>
+    <div class="card"><div class="lbl">🧪 Fair comparison</div>
+      <p>Both models share the Malicious URLs dataset (651,191 URLs compiled from public
+      threat-intelligence sources such as PhishTank and malware domain lists; 200,001 used for
+      training, 65,120 held out for testing), character-level input of 200 characters, a
+      97-character vocabulary, 64-dimensional embedding, 128 hidden units, dropout, early
+      stopping, identical normalization and padding mask. The recurrent layer is the only
+      difference.</p></div>
+  </section>
+
+  <div class="foot">Deep Learning subject project — RNN vs LSTM malicious URL detection.
+  Educational use only, not a security product.</div>
+</div>
+</div>
+
+<script>
+const MAXLEN = 200, VOCAB = 97, EMB = 64, H = 128;
+const CLASSES = ['benign', 'defacement', 'malware', 'phishing'];
+const STYLE = {
+  benign:     ['✅ Benign', '#35e065', 'linear-gradient(90deg,#1faa4d,#5cff8a)'],
+  defacement: ['🖌️ Defacement', '#fbbf24', 'linear-gradient(90deg,#f59e0b,#fbbf24)'],
+  malware:    ['🦠 Malware', '#f87171', 'linear-gradient(90deg,#dc2626,#f87171)'],
+  phishing:   ['🎣 Phishing', '#c084fc', 'linear-gradient(90deg,#9333ea,#c084fc)'],
+};
+let CHAR_INDEX = null;
+const models = {};
+
+async function loadModel(name, cols) {
+  const buf = await fetch(name + '_weights.bin').then(r => r.arrayBuffer());
+  const w = new Float32Array(buf);
+  let o = 0;
+  const take = n => { const s = w.subarray(o, o + n); o += n; return s; };
+  return {
+    emb: take(VOCAB * EMB), W: take(EMB * cols), U: take(H * cols),
+    b: take(cols), dw: take(H * 4), db: take(4), cols,
+  };
+}
+
+function normalize(url) {
+  // Same normalization as training (v3): strip scheme + leading www.
+  return url.trim().replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+}
+
+function encode(url) {
+  // Padding is masked in the trained models (mask_zero=True), so process only
+  // the actual characters of the normalized URL — no pad tokens.
+  return [...normalize(url).slice(0, MAXLEN)].map(c => CHAR_INDEX[c] ?? 1);
+}
+
+const sigmoid = z => 1 / (1 + Math.exp(-z));
+
+function softmax(z) {
+  const m = Math.max(...z);
+  const e = z.map(v => Math.exp(v - m));
+  const s = e.reduce((a, b) => a + b, 0);
+  return e.map(v => v / s);
+}
+
+function denseOut(model, h) {
+  const out = [0, 0, 0, 0];
+  for (let j = 0; j < 4; j++) {
+    let sum = model.db[j];
+    for (let i = 0; i < H; i++) sum += h[i] * model.dw[i * 4 + j];
+    out[j] = sum;
+  }
+  return softmax(out);
+}
+
+function predictRNN(model, seq) {
+  const h = new Float64Array(H), z = new Float64Array(H);
+  for (const token of seq) {
+    const base = token * EMB;
+    for (let j = 0; j < H; j++) {
+      let sum = model.b[j];
+      for (let i = 0; i < EMB; i++) sum += model.emb[base + i] * model.W[i * H + j];
+      for (let i = 0; i < H; i++) sum += h[i] * model.U[i * H + j];
+      z[j] = Math.tanh(sum);
+    }
+    h.set(z);
+  }
+  return denseOut(model, h);
+}
+
+function predictLSTM(model, seq) {
+  const C = 4 * H;
+  const h = new Float64Array(H), c = new Float64Array(H), z = new Float64Array(C);
+  for (const token of seq) {
+    const base = token * EMB;
+    for (let j = 0; j < C; j++) {
+      let sum = model.b[j];
+      for (let i = 0; i < EMB; i++) sum += model.emb[base + i] * model.W[i * C + j];
+      for (let i = 0; i < H; i++) sum += h[i] * model.U[i * C + j];
+      z[j] = sum;
+    }
+    for (let j = 0; j < H; j++) {
+      const i = sigmoid(z[j]), f = sigmoid(z[H + j]),
+            g = Math.tanh(z[2 * H + j]), o = sigmoid(z[3 * H + j]);
+      c[j] = f * c[j] + i * g;
+      h[j] = o * Math.tanh(c[j]);
+    }
+  }
+  return denseOut(model, h);
+}
+
+function card(title, icon, probs) {
+  const top = probs.indexOf(Math.max(...probs));
+  const [label, color] = STYLE[CLASSES[top]];
+  const rows = CLASSES.map((cls, i) => {
+    const [name, , gradient] = STYLE[cls];
+    return `<div class="bar-row"><div class="name">${name}</div>
+      <div class="bar"><div style="width:${(probs[i] * 100).toFixed(1)}%;background:${gradient}"></div></div>
+      <div class="pct">${(probs[i] * 100).toFixed(1)}%</div></div>`;
+  }).join('');
+  return `<div class="card"><div class="lbl">${icon} ${title}</div>
+    <div class="val" style="color:${color}">${label}</div>
+    <div>Confidence: <b>${(probs[top] * 100).toFixed(1)}%</b></div>${rows}</div>`;
+}
+
+const btn = document.getElementById('analyze');
+Promise.all([
+  fetch('char_index.json').then(r => r.json()),
+  loadModel('rnn', H), loadModel('lstm', 4 * H),
+]).then(([ci, rnn, lstm]) => {
+  CHAR_INDEX = ci; models.rnn = rnn; models.lstm = lstm;
+  btn.disabled = false; btn.textContent = '🔍 Classify with both models';
+}).catch(() => { btn.textContent = 'Failed to load models — check connection and refresh'; });
+
+document.querySelectorAll('button.ex').forEach(b =>
+  b.addEventListener('click', () => document.getElementById('url').value = b.dataset.url));
+
+btn.addEventListener('click', () => {
+  const url = document.getElementById('url').value.trim();
+  const out = document.getElementById('output');
+  if (!url) { out.innerHTML = '<div class="alert warn">Please enter a URL first.</div>'; return; }
+  const seq = encode(url);
+  const pR = predictRNN(models.rnn, seq);
+  const pL = predictLSTM(models.lstm, seq);
+  const topR = pR.indexOf(Math.max(...pR)), topL = pL.indexOf(Math.max(...pL));
+  out.innerHTML = `<div class="grid2">
+      ${card('SimpleRNN', '🔁', pR)}
+      ${card('LSTM', '🧠', pL)}
+    </div>` + (topR === topL
+      ? `<div class="alert">✅ Both models agree: <b>${STYLE[CLASSES[topR]][0]}</b>.</div>`
+      : `<div class="alert warn">⚠️ The models <b>disagree</b> on this URL — the LSTM remembers
+         the whole address, the SimpleRNN forgets its beginning, which is why the LSTM is
+         usually right here.</div>`);
+});
+
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  ['compare', 'results', 'about'].forEach(p =>
+    document.getElementById('page-' + p).classList.toggle('hidden', p !== t.dataset.page));
+}));
+
+function drawChart(id, seriesA, seriesB) {
+  const svg = document.getElementById(id);
+  const all = seriesA.concat(seriesB);
+  let min = Math.min(...all), max = Math.max(...all);
+  const pad = (max - min) * 0.15 || 0.1; min -= pad; max += pad;
+  const n = Math.max(seriesA.length, seriesB.length);
+  const X = i => 45 + i * (400 - 65) / (n - 1);
+  const Y = v => 195 - (v - min) / (max - min) * 175;
+  const line = (s, color) =>
+    `<polyline fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round"
+       points="${s.map((v, i) => X(i) + ',' + Y(v)).join(' ')}"/>` +
+    s.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="${color}"/>`).join('');
+  svg.innerHTML =
+    [0, 0.25, 0.5, 0.75, 1].map(f => {
+      const v = min + f * (max - min), y = Y(v);
+      return `<line x1="45" y1="${y}" x2="390" y2="${y}" stroke="rgba(255,255,255,.12)"/>
+              <text x="40" y="${y + 4}" fill="rgba(241,244,255,.55)" font-size="11" text-anchor="end">${v.toFixed(2)}</text>`;
+    }).join('') +
+    Array.from({length: n}, (_, i) =>
+      `<text x="${X(i)}" y="214" fill="rgba(241,244,255,.55)" font-size="11" text-anchor="middle">${i + 1}</text>`).join('') +
+    line(seriesA, '#fbbf24') + line(seriesB, '#35e065');
+}
+drawChart('chart-acc',
+  [0.6674, 0.6193, 0.6415, 0.7079, 0.6444, 0.7595, 0.6867, 0.7159, 0.6856],
+  [0.6873, 0.7776, 0.7807, 0.7744, 0.8134, 0.8232, 0.8445, 0.8395, 0.8412, 0.8627]);
+drawChart('chart-loss',
+  [0.7559, 0.8361, 0.7607, 0.6658, 0.7729, 0.5683, 0.7011, 0.6715, 0.7165],
+  [0.6811, 0.5037, 0.4865, 0.5060, 0.4187, 0.4001, 0.3597, 0.3801, 0.3764, 0.3255]);
+
+const sbToggle = document.getElementById('sb-toggle');
+sbToggle.addEventListener('click', () => {
+  const hidden = document.body.classList.toggle('sb-hidden');
+  sbToggle.textContent = hidden ? '☰ Show sidebar' : '☰ Hide sidebar';
+  sbToggle.setAttribute('aria-expanded', String(!hidden));
+});
+document.querySelectorAll('.qa a[data-link="pending"]').forEach(a =>
+  a.addEventListener('click', e => e.preventDefault()));
+</script>
+</body>
+</html>
